@@ -11,7 +11,6 @@ GET /api/arena — получить состояние отряда
 POST /api/move — отправить действия на ход
 GET /api/logs — прочитать журнал команды
 GET /api/rounds — получить расписание раундов
-TOKEN - 47f66c60-5096-41fe-82e4-ba5bed582962
 """
 class DatsClient(ABC):
     @abstractmethod
