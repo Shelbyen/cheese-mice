@@ -10,5 +10,5 @@ class Material:
 
 class Solver(ABC):
     @abstractmethod
-    def step(self):
+    def step(self, state):
         ...

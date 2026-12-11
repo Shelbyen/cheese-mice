@@ -9,7 +9,9 @@ class Runner:
         self.viewer: Viewer = viewer
 
     def _step(self):
-        ...
+        state = self.client.get_arena()
+        action = self.solver.step(state)
+        self.viewer.update(action)
 
     def run(self):
         while True:
