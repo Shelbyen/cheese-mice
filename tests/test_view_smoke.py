@@ -13,8 +13,8 @@ class RenderTests(unittest.TestCase):
     def test_draw_and_camera(self):
         os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
         os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
-        from view.main import Viewer
-        from view.demo import demo_frame
+        from presentation.main import Viewer
+        from presentation.demo import demo_frame
         view = Viewer((1280, 800))
         try:
             for i in range(3):

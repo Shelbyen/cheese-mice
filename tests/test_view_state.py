@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from view.state import ArenaState, resources, point
-from view.demo import demo_frame
+from presentation.state import ArenaState, resources, point
+from presentation.demo import demo_frame
 
 
 def arena(turn=1, round_id='r1', **kw):
