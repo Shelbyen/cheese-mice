@@ -1,0 +1,14 @@
+{
+  "round_turns": 900,
+  "return_margin": 8,
+  "return_coins": 0,
+  "coin_value": 12.0,
+  "cheese_value": 3.0,
+  "bag_value": 4.0,
+  "center_pull": 0.7,
+  "stick": 3.0,
+  "attack_enabled": true,
+  "attack_min_coins": 2,
+  "attack_min_hp": 51,
+  "attack_max_own_coins": 3
+}
