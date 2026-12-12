@@ -7,7 +7,7 @@ from typing import Dict, Tuple, List, Set
 from w9_pathfinding.envs import Graph
 from w9_pathfinding.pf import AStar
 
-
+from domain.models.common import Coord
 
 
 class Cell:
@@ -23,11 +23,11 @@ NEIGHBORS_4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 class CommonMap:
     def __init__(
         self,
-        global_map: Dict[Tuple[int, int], CellType]
+        global_map: Dict[Coord, CellType]
     ):
         self.game_map = dict(global_map)
-        self._graph: Graph = Graph()
-        self._pos_to_idx: Dict[Tuple[int, int], int] = {}
+        self._graph: Graph = Graph(directed=False)
+        self._pos_to_idx: Dict[Coord, int] = {}
 
         self._capacity = len(self.game_map)
         self._vertex_count = 0
@@ -42,14 +42,14 @@ class CommonMap:
         self._vertex_count = 0
         self._vertex_to_index = {}
         self._index_to_vertex = {}
-        self._graph = Graph(self._capacity)
+        self._graph = Graph(num_vertices=self._capacity, directed=False)
         self.update(global_map)
 
     def _double_vertex_capacity(self):
         self._capacity = max(1, self._capacity * 2)
         self._init_graph()
 
-    def _add_tile(self, coord: tuple[int, int], mat: CellType) -> int:
+    def _add_tile(self, coord: Coord, mat: CellType) -> int:
         if coord in self._vertex_to_index:
             self.game_map[coord] = mat
             return self._vertex_to_index[coord]
@@ -63,40 +63,42 @@ class CommonMap:
         self._vertex_count += 1
         return self._vertex_count - 1
 
-    def update(self, new_tiles: Dict[Tuple[int, int], CellType]):
+    def update(self, new_tiles: Dict[Coord, CellType]):
         for pos, material in new_tiles.items():
             if material == CellType.WALL:
+                self.game_map[pos] = material
                 continue
             self._add_tile(pos, material)
 
-        for (x, y), material in new_tiles.items():
+        for coord, material in new_tiles.items():
             if material == CellType.WALL:
                 continue
-            u = self._vertex_to_index[(x, y)]
-            for nx, ny in [(x + 1, y), (x, y + 1)]:
-                if (nx, ny) in self._vertex_to_index:
-                    v = self._vertex_to_index[(nx, ny)]
-                    n_mat = self.game_map[(nx, ny)]
+            u = self._vertex_to_index[coord]
+            for dx, dy in NEIGHBORS_4:
+                c = Coord(coord.x + dx, coord.y + dy)
+                if c in self._vertex_to_index:
+                    v = self._vertex_to_index[c]
+                    n_mat = self.game_map[c]
                     if n_mat != CellType.WALL:
-                        self._graph.add_edges(u, v, n_mat)
-                        self._graph.add_edges(v, u, material)
+                        self._graph.add_edges(u, v)
+
 
     def find_path(
         self,
-        start: Tuple[int, int],
-        goal: Tuple[int, int],
-    ) -> List[Tuple[int, int]] | None:
+        start: Coord,
+        goal: Coord,
+    ) -> List[Coord]:
         s_idx = self._vertex_to_index.get(start)
         g_idx = self._vertex_to_index.get(goal)
 
         if s_idx is None or g_idx is None:
-            return None
+            return []
 
         finder = AStar(self._graph)
         path_idx = finder.find_path(s_idx, g_idx)
 
         if not path_idx:
-            return None
+            return []
 
         return [self._index_to_vertex[i] for i in path_idx]
 
@@ -107,9 +109,8 @@ class CommonMap:
             if mat == CellType.WALL:
                 continue
 
-            x, y = coord
             for dx, dy in NEIGHBORS_4:
-                neighbor = (x + dx, y + dy)
+                neighbor = Coord(coord.x + dx, coord.y + dy)
                 if neighbor not in self.game_map:
                     idx = self._vertex_to_index.get(coord)
                     if idx is not None:
@@ -118,14 +119,14 @@ class CommonMap:
 
         return frontier_indices
 
-    def get_path_to_nearest(self, start: Tuple[int, int], goals: List[Tuple[int, int]]) -> List[Tuple[int, int]] | None:
+    def get_path_to_nearest(self, start: Coord, goals: List[Coord]) -> List[Coord]:
         start_idx = self._vertex_to_index.get(start)
         if start_idx is None:
-            return None
+            return []
 
         frontier_indices = goals
         if not frontier_indices:
-            return None
+            return []
 
         dist: Dict[int, float] = {start_idx: 0.0}
         prev: Dict[int, int] = {}
@@ -159,7 +160,7 @@ class CommonMap:
                 return path_coords
 
             try:
-                neighbors = self._cells.graph.get_neighbors(current_idx)
+                neighbors = self.graph.get_neighbors(current_idx)
             except AttributeError:
                 raise NotImplementedError()
 
@@ -173,7 +174,7 @@ class CommonMap:
                     dist[neighbor_idx] = new_cost
                     prev[neighbor_idx] = current_idx
                     heapq.heappush(pq, (new_cost, neighbor_idx))
-        return None
+        return []
 
 
     @property

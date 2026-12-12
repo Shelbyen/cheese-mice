@@ -28,7 +28,14 @@ class ResourceCollector:
             case _:
                 k = int(cell)
 
-        return k / self.global_map.find_path(mouse.pos, cell_pos)
+        path = self.global_map.find_path(mouse.pos, cell_pos)
+
+        if not path:
+            return 0.0
+
+        distance = max(1, len(path) - 1)
+
+        return k / distance
 
     def collect(self, mouse):
         priority_list = [(pos, cell_type) for pos, cell_type in self.global_map.game_map.items()]
