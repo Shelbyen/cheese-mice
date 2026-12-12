@@ -110,8 +110,8 @@ class BallAvoidance:
         return paths[goal]
 
 
-class BallFilter:
-    """Адаптер BallAvoidance под интерфейс PathFilter."""
+class SafetyPathFilter:
+    """One filter for hazardous cells and landing-cell conflicts."""
 
     def __init__(self, game_map: CommonMap):
         self.ball = BallAvoidance(game_map)
@@ -119,8 +119,15 @@ class BallFilter:
     def prepare(self, ctx) -> None:
         ctx.danger = (self.ball.danger_cells(ctx.arena)
                       | ctx.mem.active_traps(ctx.arena.turn_no))
+        ctx.fields.set_danger(ctx.danger)
 
     def apply(self, ctx, mouse: MouseState, move: Move) -> Move:
-        reserved = ((ctx.occupied - {mouse.position}) | ctx.endpoints
-                    | ctx.enemy_positions)
+        reserved = ctx.reserved(mouse)
+        path = move.path
+        if path and not any(p in ctx.danger for p in path):
+            # Advance on the planned route rather than circling a blocked cell.
+            while path and path[-1] in reserved:
+                path = path[:-1]
+            if path or mouse.position not in ctx.danger:
+                return Move(mouse.id, path)
         return self.ball.adjust(mouse, move, ctx.danger, reserved)

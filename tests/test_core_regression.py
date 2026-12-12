@@ -36,7 +36,7 @@ class CoreRegressionTests(unittest.TestCase):
         a = st.action(arena([m], turn=897,
                             evacuation_cells=(Coord(20, 2),)))[0]
         self.assertEqual(st.mem.end_turn, 900)
-        self.assertEqual(st.mem.modes['a'], RETURN)
+        self.assertEqual(st.mem.agent('a').mode, RETURN)
         self.assertEqual(a.path[-1], Coord(7, 2))
 
     def test_full_mouse_seeks_center_when_exit_unknown(self):
@@ -45,7 +45,7 @@ class CoreRegressionTests(unittest.TestCase):
         m = mouse('a', 10, 10, coins=5)
         a = st.action(arena([m], size=(100, 100),
                             cheese=(Coord(9, 10),)))[0]
-        self.assertEqual(st.mem.modes['a'], RETURN)
+        self.assertEqual(st.mem.agent('a').mode, RETURN)
         self.assertTrue(a.path)
         self.assertNotEqual(a.path[-1], Coord(9, 10))
 
@@ -102,7 +102,7 @@ class CoreRegressionTests(unittest.TestCase):
         pos = Coord(7, 5)
         m = mouse('a', 5, 5)
         mem.update(arena([m], turn=10), g)
-        mem.remember(arena([m], turn=10), {'a': Move('a', (Coord(6, 5), pos))}, {}, {})
+        mem.remember(arena([m], turn=10), {'a': Move('a', (Coord(6, 5), pos))}, {})
         rep = MoveReport('a', MoveActionType.MOVE, 2, 2, False, True,
                          pos, Direction.RIGHT, StopReason.TRAP)
         mem.update(arena([m], turn=11, moves=(rep,)), g)

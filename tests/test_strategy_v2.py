@@ -9,8 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from core.assignment import hungarian
 from core.common_map import CommonMap
 from core.memory import Memory, RETURN
+from core.interfaces import GoalCandidate
 from core.params import Params
-from core.strategies.fighter import BACK, FRONT, SIDE, hit_damage
+from core.strategies.overrides.combat import BACK, FRONT, SIDE, hit_damage
 from core.strategy import Strategy
 from domain.models.action import Dash, Move
 from domain.models.arena_view import (ArenaView, EnemyMouse, Equipment,
@@ -83,7 +84,7 @@ class ModeTests(unittest.TestCase):
         st = Strategy(g)
         m = mouse('a', 2, 2, coins=5)
         acts = st.action(arena([m], evacuation_cells=(Coord(20, 2),)))
-        self.assertEqual(st.mem.modes['a'], RETURN)
+        self.assertEqual(st.mem.agent('a').mode, RETURN)
         self.assertEqual(acts[0].path, tuple(Coord(x, 2) for x in range(3, 8)))
 
     def test_late_return_even_without_coins(self):
@@ -91,13 +92,13 @@ class ModeTests(unittest.TestCase):
         st = Strategy(g, Params(round_turns=5, return_margin=2))
         m = mouse('a', 2, 2)
         st.action(arena([m], turn=1, evacuation_cells=(Coord(20, 2),)))
-        self.assertEqual(st.mem.modes['a'], RETURN)
+        self.assertEqual(st.mem.agent('a').mode, RETURN)
 
     def test_not_late_stays_exploring(self):
         g = grid()
         st = Strategy(g)
         st.action(arena([mouse('a', 2, 2, coins=1)], evacuation_cells=(Coord(20, 2),)))
-        self.assertNotEqual(st.mem.modes['a'], RETURN)
+        self.assertNotEqual(st.mem.agent('a').mode, RETURN)
 
 
 class MemoryTests(unittest.TestCase):
@@ -116,10 +117,10 @@ class MemoryTests(unittest.TestCase):
         mem = Memory(Params())
         m = mouse('a', 5, 5)
         mem.update(arena([m]), g)
-        mem.last_path['a'] = (Coord(6, 5), Coord(7, 5))
+        mem.remember(arena([m]), {'a': Move('a', (Coord(6, 5), Coord(7, 5)))}, {})
         rep = MoveReport('a', MoveActionType.MOVE, 2, 1, False, True,
                          Coord(6, 5), Direction.RIGHT, StopReason.SPAWN)
-        mem.update(arena([m], moves=(rep,)), g)
+        mem.update(arena([m], turn=2, moves=(rep,)), g)
         self.assertIn(Coord(7, 5), g.walls)
 
     def test_dead_frontier_when_arrived(self):
@@ -128,9 +129,12 @@ class MemoryTests(unittest.TestCase):
         g.update((Coord(1, 1), Coord(2, 1)), ())
         mem = Memory(Params())
         m = mouse('a', 2, 1)
-        mem.last_goal['a'] = Coord(2, 1)
-        mem.last_pos['a'] = Coord(1, 1)
-        mem.update(arena([m], size=(10, 10)), g)
+        before = mouse('a', 1, 1)
+        prior = arena([before], size=(10, 10))
+        mem.update(prior, g)
+        goal = GoalCandidate(('frontier', (0, 0)), m.position, 1, 1)
+        mem.remember(prior, {'a': Move('a', (m.position,))}, {'a': goal})
+        mem.update(arena([m], turn=2, size=(10, 10)), g)
         self.assertIn(Coord(2, 1), mem.dead_frontier)
 
 

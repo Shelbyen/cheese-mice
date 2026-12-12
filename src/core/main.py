@@ -29,6 +29,4 @@ class Solver:
             if first_round and self._end_turn is not None:
                 self.strategy.mem.set_end_turn(self._end_turn)
             self._end_turn = None
-        self.map.set_size(arena.size)
-        self.map.update(arena.cells, arena.walls)
         return self.strategy.action(arena)

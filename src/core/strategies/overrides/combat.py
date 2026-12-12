@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from core.memory import RETURN
-from core.strategies.healer import heal_action
+from core.strategies.overrides.heal import heal_action
 from domain.models.action import Dash
 from domain.models.common import Coord, Direction
 
@@ -27,18 +27,19 @@ def hit_damage(attack_dir: Direction, target_facing: Direction) -> int:
     return SIDE
 
 
-class Fighter:
+class CombatOverride:
     """Планирует потенциально смертельный удар; противник может повернуться."""
 
     def prepare(self, ctx):
-        plan = self._plan(ctx)
+        self.plan = self._plan(ctx)
+        plan = self.plan
         for m in ctx.arena.mice:
             if m.id in plan:
                 _, path, _ = plan[m.id]
                 ctx.endpoints.add(path[-2] if len(path) > 1 else m.position)
 
     def decide(self, ctx, mouse):
-        plan = self._plan(ctx).get(mouse.id)
+        plan = self.plan.get(mouse.id)
         if plan is None:
             return None
         enemy, path, boost = plan
@@ -46,17 +47,14 @@ class Fighter:
                     path=path)
 
     def _plan(self, ctx):
-        if 'fight' in ctx.cache:
-            return ctx.cache['fight']
         p = ctx.params
         assign = {}
-        ctx.cache['fight'] = assign
         if not p.attack_enabled or not ctx.arena.enemies:
             return assign
         fighters = [m for m in ctx.arena.mice
                     if m.dash_cooldown == 0 and m.hp >= p.attack_min_hp
                     and m.pocket.coins <= p.attack_max_own_coins
-                    and ctx.mem.modes.get(m.id) != RETURN
+                    and ctx.mem.agent(m.id).mode != RETURN
                     and m.position not in ctx.danger
                     and heal_action(m) is None]
         claimed = set()
