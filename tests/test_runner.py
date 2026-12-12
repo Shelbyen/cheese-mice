@@ -1,7 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
@@ -45,20 +45,6 @@ class RunnerTests(unittest.TestCase):
         self.runner.clock = self.clock
         self.runner.stop = Mock()
         self.runner.stop.wait.side_effect = self.clock.wait
-
-    def test_restored_map_is_forwarded_to_viewer(self):
-        self.solver.map.free = {Coord(7, 8)}
-        self.solver.map.walls = {Coord(8, 8)}
-        self.solver.strategy.mem.exit_cells = {Coord(9, 8)}
-
-        with patch('runner.checkpoint.restore', return_value=('r1', 0)), \
-             patch('runner.checkpoint.save'):
-            self.runner._step()
-
-        self.assertEqual(
-            self.viewer.publish.call_args.kwargs['memory'],
-            ({(7, 8)}, {(8, 8)}, {(9, 8)}),
-        )
 
     def test_adapter(self):
         enemy = EnemyMouse('e1', 'team', Coord(3, 2), Direction.LEFT,

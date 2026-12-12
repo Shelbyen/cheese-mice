@@ -49,21 +49,6 @@ class StateTests(unittest.TestCase):
             {'roundId': 'r1', 'turnNo': 1, 'mice': [{'id': 'm'}]}))
         self.assertFalse(s.update(arena(1)))
 
-    def test_restored_memory_survives_next_snapshot(self):
-        s = ArenaState()
-        s.update(arena(size=[20, 20], cells=[[1, 1]]))
-        s.restore_memory(
-            floor={(1, 1), (5, 5)},
-            walls={(6, 6)},
-            exits={(10, 10)},
-        )
-
-        s.update(arena(2, size=[20, 20], cells=[[2, 2]]))
-
-        self.assertEqual(s.floor, {(1, 1), (2, 2), (5, 5)})
-        self.assertEqual(s.walls, {(6, 6)})
-        self.assertEqual(s.exit_cells, {(10, 10)})
-
     def test_demo_frames(self):
         s = ArenaState()
         for turn in range(20):

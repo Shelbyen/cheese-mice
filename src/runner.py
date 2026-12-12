@@ -29,7 +29,6 @@ class Runner:
         self.last_turn = None
         self.last_request_at = None
         self.failure = None
-        self.restored_memory = None
         self.clock = time.monotonic
 
     def _request_slot(self, deadline=None):
@@ -53,9 +52,8 @@ class Runner:
         commands = None
         if actions is not None and not isinstance(actions, Recall):
             commands = [action_to_dict(action) for action in actions]
-        memory, self.restored_memory = self.restored_memory, None
         self.viewer.publish(arena_to_dict(state), commands,
-                            received_at=received_at, memory=memory)
+                            received_at=received_at)
 
     def _status(self, message):
         if self.viewer is not None:
@@ -73,15 +71,6 @@ class Runner:
         current = (state.round_id, state.turn_no)
         if self.last_turn is None:
             self.last_turn = checkpoint.restore(self.solver, state)
-            if self.last_turn is not None and self.viewer is not None:
-                # The solver checkpoint already contains the explored map,
-                # but the viewer owns a separate ArenaState. Hydrate it with
-                # the checkpoint when publishing the first arena snapshot.
-                self.restored_memory = (
-                    {(p.x, p.y) for p in self.solver.map.free},
-                    {(p.x, p.y) for p in self.solver.map.walls},
-                    {(p.x, p.y) for p in self.solver.strategy.mem.exit_cells},
-                )
         fresh = (self.last_turn is None
                  or current[0] != self.last_turn[0]
                  or current[1] > self.last_turn[1])
