@@ -24,4 +24,4 @@ jobs:
       - name: Build and run
         run: |
           docker compose -p dats-test --env-file test.env build
-          docker compose -p dats-test --env-file test.env up -d --remove-orphans
+          docker compose -p dats-test --env-file test.env up -d --force-recreate --remove-orphans
