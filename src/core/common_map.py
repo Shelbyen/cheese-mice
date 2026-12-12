@@ -10,11 +10,11 @@ class CommonMap:
         self,
         global_map: Dict[Tuple[int, int], Any]
     ):
-        self._map = dict(global_map)
+        self.game_map = dict(global_map)
         self._graph: Graph = Graph()
         self._pos_to_idx: Dict[Tuple[int, int], int] = {}
 
-        self._capacity = len(self._map)
+        self._capacity = len(self.game_map)
         self._vertex_count = 0
         self._vertex_to_index = {}
         self._index_to_vertex = {}
@@ -22,8 +22,8 @@ class CommonMap:
         self._init_graph()
 
     def _init_graph(self):
-        global_map = self._map.copy()
-        self._map.clear()
+        global_map = self.game_map.copy()
+        self.game_map.clear()
         self._vertex_count = 0
         self._vertex_to_index = {}
         self._index_to_vertex = {}
@@ -36,13 +36,13 @@ class CommonMap:
 
     def _add_tile(self, coord: tuple[int, int], mat: Material) -> int:
         if coord in self._vertex_to_index:
-            self._map[coord] = mat
+            self.game_map[coord] = mat
             return self._vertex_to_index[coord]
 
         if self._vertex_count >= self._capacity:
             self._double_vertex_capacity()
 
-        self._map[coord] = mat
+        self.game_map[coord] = mat
         self._vertex_to_index[coord] = self._vertex_count
         self._index_to_vertex[self._vertex_count] = coord
         self._vertex_count += 1
@@ -61,7 +61,7 @@ class CommonMap:
             for nx, ny in [(x + 1, y), (x, y + 1)]:
                 if (nx, ny) in self._vertex_to_index:
                     v = self._vertex_to_index[(nx, ny)]
-                    n_mat = self._map[(nx, ny)]
+                    n_mat = self.game_map[(nx, ny)]
                     if n_mat.cost != float('inf'):
                         self._graph.add_edges(u, v, n_mat.cost)
                         self._graph.add_edges(v, u, material.cost)
