@@ -24,8 +24,8 @@ def mouse_full(mouse, cell_type) -> bool:
 
 class ResourceCollector(AbstractStrategy):
     def __init__(self, global_map):
-        self.global_map = global_map
-        self.cell_priority_map = {}
+        self.map = global_map
+        self.prev = None
 
     def set_priority_to_goal(self, mouse: MouseState, cell_pos, cell) -> float:
         if mouse_full(mouse, cell):
@@ -40,7 +40,7 @@ class ResourceCollector(AbstractStrategy):
             case _:
                 k = int(cell)
 
-        path = self.global_map.find_path(mouse.position, cell_pos)
+        path = self.map.path_to(self.prev, mouse.position, cell_pos)
 
         if not path:
             return 0.0
@@ -50,12 +50,14 @@ class ResourceCollector(AbstractStrategy):
         return k / distance
 
     def action(self, arena_view: ArenaView, mouse: MouseState, taken: set) -> MiceAction:
+        dist, prev = self.map.bfs(mouse.position)
+        self.prev = prev
         priority_coins = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.COIN)) for i in arena_view.coins], key=lambda p: p[1], reverse=True)
         priority_cheese = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.CHEESE)) for i in arena_view.cheese], key=lambda p: p[1], reverse=True)
         priority_bag = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.BAG)) for i in arena_view.bags], key=lambda p: p[1], reverse=True)
 
-        all_path = self.global_map.find_path(mouse.position, max((priority_coins, priority_cheese, priority_bag), key=lambda x: x[1])[0])
-        move = Move(
-            tuple(all_path[0] for _ in range(MOVE_IN_TURN + mouse.equipment.boots)),
-        )
-        return move
+        goal = max((priority_coins, priority_cheese, priority_bag), key=lambda x: x[1])[0]
+        all_path = self.map.path_to(self.prev, mouse.position, goal)
+        taken.add(goal)
+
+        return Move(tuple(all_path[:mouse.speed]))
