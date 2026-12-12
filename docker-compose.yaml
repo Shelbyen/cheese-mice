@@ -1,0 +1,30 @@
+services:
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - ${ENV_FILE:-.env}
+    environment:
+      DISPLAY: ":99"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - hls_data:/tmp/hls
+    restart: unless-stopped
+
+  stream:
+    build:
+      context: .
+      dockerfile: Dockerfile.stream
+    environment:
+      DISPLAY: ":99"
+      STREAM_PORT: "${STREAM_PORT}"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - hls_data:/tmp/hls
+    ports:
+      - "${STREAM_PORT}:${STREAM_PORT}"
+    restart: unless-stopped
+
+volumes:
+  hls_data:

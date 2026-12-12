@@ -1,0 +1,27 @@
+name: Deploy Dats Test
+on:
+  push:
+    branches:
+      - dev
+
+jobs:
+  deploy:
+    runs-on: [self-hosted]
+    environment: TEST
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: create .env file
+        run: |
+          cat <<EOF > test.env
+          TOKEN=${{ secrets.TOKEN }}
+          BASE_URL=${{ vars.BASE_URL }}
+          STREAM_PORT=9712
+          EOF
+
+      - name: Build and run
+        run: |
+          docker compose -p dats-test --env-file test.env build
+          docker compose -p dats-test --env-file test.env up -d --remove-orphans

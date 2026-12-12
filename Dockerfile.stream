@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DISPLAY=:99
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends xvfb ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /tmp/hls
+
+WORKDIR /tmp/hls
+
+CMD ["sh", "-c", ": \"${STREAM_PORT:?STREAM_PORT is required}\" && Xvfb :99 -screen 0 1280x720x24 -ac +extension RANDR & sleep 1 && ffmpeg -y -f x11grab -draw_mouse 1 -r 15 -s 1280x720 -i :99.0 -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -g 30 -keyint_min 30 -sc_threshold 0 -f hls -hls_time 2 -hls_list_size 5 -hls_flags delete_segments+append_list /tmp/hls/stream.m3u8 & exec python3 -m http.server \"${STREAM_PORT}\""]
