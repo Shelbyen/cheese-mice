@@ -1,9 +1,7 @@
 from core.common_map import CommonMap
+from core.config import MOVE_IN_TURN
 from core.strategies.abstract_strategy import AbstractStrategy
 from domain.models.action import MiceAction, Move
-
-
-MOVE_IN_TURN = 5
 
 
 class Explorer(AbstractStrategy):
