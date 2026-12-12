@@ -61,6 +61,10 @@ class ExitGoalProvider:
             if remaining is None:
                 continue
             extra = 1 + ceil(remaining / speed) - turns
+            if ctx.squad_exit_turns is not None:
+                # The earlier carrier can collect while the other is still
+                # travelling. Charge only a delay to the whole squad.
+                extra = max(0, 1 + ceil(remaining / speed) - ctx.squad_exit_turns)
             gain = min(room, count)
             # Spend one extra turn only for a substantial stack with slack.
             if extra > 1 or (extra and (gain < 2 or ctx.turns_left < turns + 2)):

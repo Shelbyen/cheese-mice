@@ -24,6 +24,7 @@ class MouseMemory:
     history: deque = field(default_factory=lambda: deque(maxlen=6))
     failed_until: dict[tuple, int] = field(default_factory=dict)
     stalled: int = 0
+    squad_peak: int = 0
 
     def blocked(self, key, turn):
         return self.failed_until.get(key, 0) > turn
@@ -80,6 +81,7 @@ class Memory:
                                if end > turn and p in frontier}
         for m in arena.mice:
             state = self.agent(m.id)
+            state.squad_peak = max(state.squad_peak, len(live))
             if consecutive:
                 self._observe(m, state, frontier, turn)
             elif self.last_turn is not None and turn != self.last_turn:
