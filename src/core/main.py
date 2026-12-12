@@ -16,6 +16,7 @@ class Solver:
         if arena.round_id != self.round_id:
             self.round_id = arena.round_id
             self.map = CommonMap()
+            self.strategy = Strategy(self.map)
         self.map.update(arena.cells, arena.walls)
         actions = self.strategy.action(arena)
         return actions

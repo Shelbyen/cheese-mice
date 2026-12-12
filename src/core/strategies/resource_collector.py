@@ -1,5 +1,6 @@
 from enum import IntEnum
 
+from core.common_map import CommonMap
 from core.config import MAX_COIN, MAX_CHEESE
 from core.strategies.abstract_strategy import AbstractStrategy
 from domain.models.action import Move
@@ -11,12 +12,12 @@ class FreeType(IntEnum):
     CHEESE = 0
     BAG = 1
 
-def mouse_full(mouse, cell_type) -> bool:
+def mouse_full(mouse: MouseState, cell_type: FreeType) -> bool:
     match cell_type:
         case FreeType.COIN:
-            return MAX_COIN + mouse.equipment.belt * 2 - mouse.pocket.coins == 0
+            return MAX_COIN + mouse.equipment.belt * 2 - mouse.pocket.coins <= 0
         case FreeType.CHEESE:
-            return MAX_CHEESE + mouse.equipment.belt * 2 - mouse.pocket.cheese == 0
+            return MAX_CHEESE + mouse.equipment.belt * 2 - mouse.pocket.cheese <= 0
         case FreeType.BAG:
             return all((mouse.equipment.boots, mouse.equipment.cap, mouse.equipment.armor, mouse.equipment.belt))
     return False
@@ -24,40 +25,34 @@ def mouse_full(mouse, cell_type) -> bool:
 
 class ResourceCollector(AbstractStrategy):
     def __init__(self, global_map):
-        self.map = global_map
-        self.prev = None
+        self.map: CommonMap = global_map
 
-    def set_priority_to_goal(self, mouse: MouseState, cell_pos, cell) -> float:
-        if mouse_full(mouse, cell):
-            return 0
-
-        k = 0
-        match cell:
-            case FreeType.COIN:
-                k = 3
-            case FreeType.CHEESE:
-                k = 2
-            case _:
-                k = int(cell)
-
-        path = self.map.path_to(self.prev, mouse.position, cell_pos)
-
-        if not path:
+    def priority(self, mouse: MouseState, kind: FreeType, steps: int) -> float:
+        if mouse_full(mouse, kind):
             return 0.0
-
-        distance = max(1, len(path) - 1)
-
-        return k / distance
+        k = {FreeType.COIN: 15, FreeType.CHEESE: 2, FreeType.BAG: 3}[kind]
+        return k / max(1, steps)
 
     def action(self, arena_view: ArenaView, mouse: MouseState, taken: set) -> Move:
         dist, prev = self.map.bfs(mouse.position)
-        self.prev = prev
-        priority_coins = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.COIN)) for i in arena_view.coins], key=lambda p: p[1], reverse=True)
-        priority_cheese = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.CHEESE)) for i in arena_view.cheese], key=lambda p: p[1], reverse=True)
-        priority_bag = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.BAG)) for i in arena_view.bags], key=lambda p: p[1], reverse=True)
+        sources = (
+            (arena_view.coins, FreeType.COIN),
+            (arena_view.cheese, FreeType.CHEESE),
+            (arena_view.bags, FreeType.BAG),
+        )
+        candidates = []
+        for items, kind in sources:
+            for pos in items:
+                if pos in taken or pos == mouse.position or pos not in dist:
+                    continue
+                p = self.priority(mouse, kind, dist[pos])
+                if p > 0:
+                    candidates.append((p, pos))
 
-        goal = max((priority_coins, priority_cheese, priority_bag), key=lambda x: x[1])[0]
-        all_path = self.map.path_to(self.prev, mouse.position, goal)
+        if not candidates:
+            return Move(mice_id=mouse.id, path=())
+
+        _, goal = max(candidates, key=lambda t: t[0])
         taken.add(goal)
-
-        return Move(mice_id=mouse.id, path=tuple(all_path[:mouse.speed]))
+        path = self.map.path_to(prev, mouse.position, goal)
+        return Move(mice_id=mouse.id, path=tuple(path[:mouse.speed]))

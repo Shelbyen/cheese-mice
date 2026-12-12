@@ -11,7 +11,7 @@ class Explorer(AbstractStrategy):
         goals = [c for c in self.map.frontier()
                  if c in dist and c != mouse.position and c not in taken]
         if not goals:
-            return Move(())
+            return Move(mice_id=mouse.id, path=())
         goal = min(goals, key=lambda c: dist[c])
         taken.add(goal)
         all_path = self.map.path_to(prev, mouse.position, goal)
