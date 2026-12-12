@@ -14,5 +14,5 @@ class Explorer(AbstractStrategy):
             return Move(())
         goal = min(goals, key=lambda c: dist[c])
         taken.add(goal)
-        path = self.map.path_to(prev, mouse.position, goal)
-        return Move(tuple(path[:mouse.speed]))
+        all_path = self.map.path_to(prev, mouse.position, goal)
+        return Move(mice_id=mouse.id, path=tuple(all_path[:mouse.speed]))

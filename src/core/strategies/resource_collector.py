@@ -1,8 +1,8 @@
 from enum import IntEnum
 
-from core.config import MAX_COIN, MAX_CHEESE, MOVE_IN_TURN
+from core.config import MAX_COIN, MAX_CHEESE
 from core.strategies.abstract_strategy import AbstractStrategy
-from domain.models.action import MiceAction, Move
+from domain.models.action import Move
 from domain.models.arena_view import ArenaView, MouseState
 
 
@@ -49,7 +49,7 @@ class ResourceCollector(AbstractStrategy):
 
         return k / distance
 
-    def action(self, arena_view: ArenaView, mouse: MouseState, taken: set) -> MiceAction:
+    def action(self, arena_view: ArenaView, mouse: MouseState, taken: set) -> Move:
         dist, prev = self.map.bfs(mouse.position)
         self.prev = prev
         priority_coins = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.COIN)) for i in arena_view.coins], key=lambda p: p[1], reverse=True)
@@ -60,4 +60,4 @@ class ResourceCollector(AbstractStrategy):
         all_path = self.map.path_to(self.prev, mouse.position, goal)
         taken.add(goal)
 
-        return Move(tuple(all_path[:mouse.speed]))
+        return Move(mice_id=mouse.id, path=tuple(all_path[:mouse.speed]))
