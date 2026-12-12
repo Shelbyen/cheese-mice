@@ -66,6 +66,8 @@ def total_pocket(mice, key):
 
 
 class Viewer:
+    auto_team = False
+
     def __init__(self, size=(1280, 800), title='Cheese Mice | DatsEscape'):
         import pygame as pg
 
@@ -85,6 +87,7 @@ class Viewer:
         self.running = True
         self.selected = None
         self.follow = False
+        self.auto_team = True
         self.memory = True
         self.show_routes = True
         self.zoom = 14.0
@@ -121,20 +124,34 @@ class Viewer:
         if received_at is None:
             received_at = time.monotonic()
         old_round = self.state.round_id
-        had_map = bool(self.state.floor or self.state.walls or self.state.mice)
         if not self.state.update(arena, commands, exit_pos):
             return
         self.updated_at = received_at
         self.status = 'Arena received'
-        if old_round != self.state.round_id or not had_map:
+        if old_round != self.state.round_id:
             self.selected = None
             self.fit()
         if self.selected not in self.state.numbers:
             self.selected = (
                 self.state.mice[0].get('id') if self.state.mice else None
             )
-        if self.follow:
+        if self.auto_team:
+            self.frame_team()
+        elif self.follow:
             self.center_selected()
+
+    def frame_team(self):
+        positions = [pos for mouse in self.state.mice if (pos := point(mouse)) is not None]
+        if not positions:
+            return
+        xs, ys = zip(*positions)
+        self.cx = (min(xs) + max(xs) + 1) / 2
+        self.cy = (min(ys) + max(ys) + 1) / 2
+        # Leave room for stacked markers, health bars and the coordinate badge.
+        width = max(xs) - min(xs) + 1
+        height = max(ys) - min(ys) + 1
+        self.zoom = min(24.0, (self.map_rect.width - 128) / width,
+                        (self.map_rect.height - 112) / height)
 
     def fit(self):
         box = self.state.bounds()
@@ -175,7 +192,7 @@ class Viewer:
         x2, y2 = self.world_pos(p)
         self.cx += x - x2
         self.cy += y - y2
-        self.follow = False
+        self.follow = self.auto_team = False
 
     def select_at(self, p):
         for rect, ident in self.rows:
@@ -206,14 +223,19 @@ class Viewer:
                 self.center_selected()
 
     def toggle(self, name):
-        if name == 'fit':
+        if name == 'team':
             self.follow = False
+            self.auto_team = True
+            self.frame_team()
+        elif name == 'fit':
+            self.follow = self.auto_team = False
             self.fit()
         elif name == 'memory':
             self.memory = not self.memory
         elif name == 'routes':
             self.show_routes = not self.show_routes
         elif name == 'follow':
+            self.auto_team = False
             self.follow = not self.follow
             if self.follow:
                 self.center_selected()
@@ -226,10 +248,12 @@ class Viewer:
             size = max(800, event.w), max(620, event.h)
             self.screen = pg.display.set_mode(size, pg.RESIZABLE)
             self._layout()
+            if self.auto_team:
+                self.frame_team()
         elif event.type == pg.KEYDOWN:
             shortcuts = {
                 pg.K_f: 'fit', pg.K_m: 'memory', pg.K_r: 'routes',
-                pg.K_SPACE: 'follow',
+                pg.K_SPACE: 'follow', pg.K_a: 'team',
             }
             arrows = {
                 pg.K_UP: (0, -1), pg.K_DOWN: (0, 1),
@@ -251,7 +275,7 @@ class Viewer:
                 dx, dy = arrows[event.key]
                 self.cx += dx * 45 / self.zoom
                 self.cy += dy * 45 / self.zoom
-                self.follow = False
+                self.follow = self.auto_team = False
         elif event.type == pg.MOUSEWHEEL:
             p = pg.mouse.get_pos()
             if self.map_rect.collidepoint(p):
@@ -277,7 +301,7 @@ class Viewer:
                 dx, dy = event.rel
             self.cx -= dx / self.zoom
             self.cy -= dy / self.zoom
-            self.follow = False
+            self.follow = self.auto_team = False
         elif event.type == pg.MOUSEBUTTONUP and event.button == 1:
             if self.drag_origin is not None and not self.dragged:
                 self.select_at(event.pos)
@@ -353,9 +377,10 @@ class Viewer:
         pg = self.pg
         r = self.map_panel
         self.buttons = []
-        self.label('TACTICAL MAP', r.x + 12, r.y + 13, TEXT, self.tiny)
+        if r.width >= 600:
+            self.label('TACTICAL MAP', r.x + 12, r.y + 13, TEXT, self.tiny)
         items = (
-            ('FIT F', 'fit', False), ('MEM M', 'memory', self.memory),
+            ('ALL A', 'team', self.auto_team), ('FIT F', 'fit', False), ('MEM M', 'memory', self.memory),
             ('PATH R', 'routes', self.show_routes),
             ('FOLLOW', 'follow', self.follow),
         )
