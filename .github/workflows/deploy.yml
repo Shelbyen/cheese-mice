@@ -19,6 +19,7 @@ jobs:
           TOKEN=${{ secrets.TOKEN }}
           BASE_URL=${{ vars.BASE_URL }}
           STREAM_PORT=9711
+          BOT_STATE_FILE=dats_save.svf
           EOF
 
       - name: Build and run
