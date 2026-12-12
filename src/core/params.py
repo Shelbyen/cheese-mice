@@ -1,7 +1,9 @@
-"""Все настраиваемые числа бота. Меняются без правок кода: params.json."""
+"""Настройки стратегии: params.json, PARAMS_PATH и PARAMS_JSON."""
 from __future__ import annotations
 
 import json
+import math
+import os
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
@@ -38,13 +40,44 @@ class Params:
     trap_as_wall: bool = False     # узнанные ловушки считать стенами
 
     @classmethod
-    def load(cls, path="params.json") -> "Params":
-        p = Path(path)
-        if not p.exists():
-            return cls()
-        data = json.loads(p.read_text(encoding="utf-8"))
-        known = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in data.items() if k in known})
+    def load(cls, path=None) -> "Params":
+        """Defaults < JSON file < PARAMS_JSON. Explicit path wins over PARAMS_PATH."""
+        env_path = os.environ.get("PARAMS_PATH") if path is None else None
+        p = Path(path if path is not None else env_path or "params.json")
+        data = {}
+        if p.exists():
+            data.update(cls._read_object(p.read_text(encoding="utf-8"), str(p)))
+        elif env_path:
+            raise FileNotFoundError(f"PARAMS_PATH does not exist: {p}")
+
+        raw = os.environ.get("PARAMS_JSON")
+        if raw is not None:
+            data.update(cls._read_object(raw, "PARAMS_JSON"))
+
+        values = {}
+        for f in fields(cls):
+            if f.name not in data:
+                continue
+            value = data[f.name]
+            expected = type(f.default)
+            if expected is float:
+                valid = type(value) in (int, float) and math.isfinite(value)
+            else:
+                valid = type(value) is expected
+            if not valid:
+                raise ValueError(f"Invalid parameter {f.name}: expected {expected.__name__}")
+            values[f.name] = value
+        return cls(**values)
+
+    @staticmethod
+    def _read_object(raw: str, source: str) -> dict:
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON in {source}: {exc.msg}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"{source} must contain a JSON object")
+        return data
 
     def dump(self, path="params.json") -> None:
         Path(path).write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
