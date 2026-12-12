@@ -26,18 +26,20 @@ class BallAvoidance:
 
     def danger_cells(self, arena: ArenaView) -> set[Coord]:
         width, height = arena.size
-        walls = self.map.walls | set(arena.walls)
-        free = self.map.free | set(arena.cells)
+        balls = [t for t in arena.traps if t.type == 'ball' and t.active]
+        if not balls:
+            return set()
+        walls = set(arena.walls)
+        free = set(arena.cells)
 
         def blocked(pos):
-            return (pos in walls or pos.x < 0 or pos.y < 0
+            return (pos in walls or pos in self.map.walls
+                    or pos.x < 0 or pos.y < 0
                     or (width > 0 and pos.x >= width)
                     or (height > 0 and pos.y >= height))
 
         danger = set()
-        for ball in arena.traps:
-            if ball.type != 'ball' or not ball.active:
-                continue
+        for ball in balls:
             pos = ball.position
             direction = DIRECTIONS.get(ball.facing)
             headings = (direction,) if direction else N4
@@ -49,7 +51,8 @@ class BallAvoidance:
                     ahead = _shift(pos, dx, dy)
                     if not blocked(ahead):
                         future.add((ahead, dx, dy))
-                    if blocked(ahead) or ahead not in free:
+                    if blocked(ahead) or (ahead not in free
+                                          and ahead not in self.map.free):
                         # Unknown cells can hide walls; allow both bounce timings.
                         future.add((pos, -dx, -dy))
                         back = _shift(pos, -dx, -dy)
