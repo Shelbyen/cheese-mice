@@ -19,3 +19,10 @@ def heal_action(mouse: MouseState, threatened=False) -> Heal | None:
     if mouse.hp <= MAX_HP - CHEESE_HP:
         return Heal(mice_id=mouse.id, count=1)
     return None
+
+
+class Healer:
+    """Override: лечение сыром (обычное и экстренное под шаром)."""
+
+    def decide(self, ctx, mouse):
+        return heal_action(mouse, threatened=mouse.position in ctx.danger)

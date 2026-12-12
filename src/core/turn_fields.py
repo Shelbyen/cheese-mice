@@ -6,9 +6,10 @@ ALTERNATIVE_RANGE = 32
 
 
 class TurnFields:
-    def __init__(self, game_map: CommonMap, arena: ArenaView):
+    def __init__(self, game_map: CommonMap, arena: ArenaView, mem=None):
         self.map = game_map
         self.arena = arena
+        self.mem = mem
         self.starts = {m.position for m in arena.mice}
         self.map.set_size(arena.size)
         self.map.update(self.starts, ())
@@ -18,12 +19,19 @@ class TurnFields:
 
     def sources(self, kind):
         if kind not in self._sources:
+            mem = self.mem
             if kind == 'frontier':
                 cells = self.map.frontier()
+                if mem is not None:
+                    cells -= mem.dead_frontier
             elif kind == 'bag':
-                cells = {bag.position for bag in self.arena.bags}
+                cells = (set(mem.items['bag']) if mem is not None
+                         else {bag.position for bag in self.arena.bags})
             elif kind == 'exit':
-                cells = set(self.arena.evacuation_cells)
+                cells = (set(mem.exit_cells) if mem is not None
+                         else set(self.arena.evacuation_cells))
+            elif mem is not None:
+                cells = set(mem.items[kind])      # coins / cheese из памяти
             else:
                 cells = set(getattr(self.arena, kind))
             self._sources[kind] = cells & self.map.free
@@ -35,6 +43,13 @@ class TurnFields:
             self._fields[kind] = self.map.distance_field(
                 self.sources(kind), self.starts, max_depth=depth)
         return self._fields[kind]
+
+    def local(self, start):
+        """Ограниченный BFS от клетки (кеш на ход, общий для мышей в одной клетке)."""
+        if start not in self._local:
+            self._local[start] = self.map.bfs(
+                start, max_depth=ALTERNATIVE_RANGE)
+        return self._local[start]
 
     def pick(self, kind, mouse: MouseState, taken):
         sources = self.sources(kind)
@@ -50,10 +65,7 @@ class TurnFields:
             return None
         # When a shared field points at a claimed goal, only look locally.
         start = mouse.position
-        if start not in self._local:
-            self._local[start] = self.map.bfs(
-                start, max_depth=ALTERNATIVE_RANGE)
-        dist, prev = self._local[start]
+        dist, prev = self.local(start)
         for pos, steps in dist.items():
             if steps and pos in sources and pos not in taken:
                 path = self.map.path_to(prev, start, pos)
