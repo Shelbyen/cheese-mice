@@ -1,14 +1,21 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from core.common_map import CommonMap
+from core.strategy import Strategy
+from domain.models.action import MiceAction
+from domain.models.arena_view import ArenaView
 
 
-class Material:
-    def __init__(self, cost):
-        self.cost = cost
+class Solver:
+    def __init__(self):
+        self.round_id = None
+        self.map = CommonMap()
+        self.strategy = Strategy(self.map)
 
-
-class Solver(ABC):
-    @abstractmethod
-    def step(self, state):
-        ...
+    def step(self, arena: ArenaView) -> list[MiceAction]:
+        if arena.round_id != self.round_id:
+            self.round_id = arena.round_id
+            self.map = CommonMap()
+        self.map.update(arena.cells, arena.walls)
+        actions = self.strategy.action(arena)
+        return actions

@@ -13,6 +13,17 @@ class Runner:
         action = self.solver.step(state)
         self.viewer.update(action)
 
+    import time
+
     def run(self):
+        last_turn = None
         while True:
-            self._step()
+            state = self.client.get_arena()
+            if state.turn_no == last_turn:
+                time.sleep(0.4)  # держим <3 запросов/с
+                continue
+            last_turn = state.turn_no
+            actions = self.solver.step(state)
+            self.client.move(state.round_id, state.turn_no, actions)
+            self.viewer.update(state, actions)
+            time.sleep(max(0.0, state.next_turn_in - 0.1))
