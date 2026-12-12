@@ -48,6 +48,27 @@ class TurnContext:
         return Counter(self.arena.coins)
 
     @cached_property
+    def squad_exit_turns(self):
+        mice = self.arena.mice
+        if not 1 <= len(mice) <= 2 or not self.mem.exit_cells:
+            return None
+        if any(self.mem.agent(m.id).squad_peak <= 2 for m in mice):
+            return None
+        field = self.fields.field('exit')
+        arrivals = []
+        for m in mice:
+            route = field.route(m.position, 0)
+            if route is None or m.speed <= 0:
+                return None
+            arrivals.append((route[0] + m.speed - 1) // m.speed)
+        last = max(arrivals)
+        # Allow for respawn and a useful next trip. Near the deadline the
+        # ordinary endgame policy values the current load over a restart.
+        if self.turns_left < last + 5 + self.params.return_margin:
+            return None
+        return last
+
+    @cached_property
     def occupied(self):
         return {m.position for m in self.arena.mice}
 
