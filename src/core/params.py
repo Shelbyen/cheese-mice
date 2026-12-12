@@ -39,7 +39,7 @@ class Params:
     dash_boost_bonus: int = 3
 
     # --- ловушки ---
-    trap_as_wall: bool = False     # узнанные ловушки считать стенами
+    trap_as_wall: bool = True     # узнанные ловушки считать стенами
 
     @classmethod
     def load(cls, path=None) -> "Params":
