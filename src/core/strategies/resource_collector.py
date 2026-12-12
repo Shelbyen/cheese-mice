@@ -3,6 +3,7 @@ from enum import IntEnum
 from core.common_map import CommonMap
 from core.config import MAX_COIN, MAX_CHEESE
 from core.strategies.abstract_strategy import AbstractStrategy
+from core.turn_fields import TurnFields
 from domain.models.action import Move
 from domain.models.arena_view import ArenaView, MouseState
 
@@ -33,26 +34,26 @@ class ResourceCollector(AbstractStrategy):
         k = {FreeType.COIN: 15, FreeType.CHEESE: 2, FreeType.BAG: 3}[kind]
         return k / max(1, steps)
 
-    def action(self, arena_view: ArenaView, mouse: MouseState, taken: set) -> Move:
-        dist, prev = self.map.bfs(mouse.position)
-        sources = (
-            (arena_view.coins, FreeType.COIN),
-            (arena_view.cheese, FreeType.CHEESE),
-            (arena_view.bags, FreeType.BAG),
+    def action(self, arena_view: ArenaView, mouse: MouseState, taken: set,
+               fields: TurnFields | None = None) -> Move:
+        fields = fields if fields is not None else TurnFields(self.map, arena_view)
+        kinds = (
+            ('coins', FreeType.COIN),
+            ('cheese', FreeType.CHEESE),
+            ('bag', FreeType.BAG),
         )
         candidates = []
-        for items, kind in sources:
-            for pos in items:
-                if pos in taken or pos == mouse.position or pos not in dist:
-                    continue
-                p = self.priority(mouse, kind, dist[pos])
-                if p > 0:
-                    candidates.append((p, pos))
+        for name, kind in kinds:
+            if mouse_full(mouse, kind):
+                continue
+            result = fields.pick(name, mouse, taken)
+            if result is not None:
+                steps, goal, path = result
+                candidates.append((self.priority(mouse, kind, steps), goal, path))
 
         if not candidates:
             return Move(mice_id=mouse.id, path=())
 
-        _, goal = max(candidates, key=lambda t: t[0])
+        _, goal, path = max(candidates, key=lambda t: t[0])
         taken.add(goal)
-        path = self.map.path_to(prev, mouse.position, goal)
-        return Move(mice_id=mouse.id, path=tuple(path[:mouse.speed]))
+        return Move(mice_id=mouse.id, path=path)
