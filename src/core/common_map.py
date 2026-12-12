@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import heapq
 from enum import Enum
-from typing import Dict, Tuple, Any, List, Set
+from typing import Dict, Tuple, List, Set
 
 from w9_pathfinding.envs import Graph
 from w9_pathfinding.pf import AStar
@@ -17,7 +17,6 @@ class Cell:
 class CellType(Enum):
     FREE = 0
     WALL = 1
-
 
 NEIGHBORS_4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
@@ -175,6 +174,7 @@ class CommonMap:
                     prev[neighbor_idx] = current_idx
                     heapq.heappush(pq, (new_cost, neighbor_idx))
         return None
+
 
     @property
     def graph(self) -> Graph:
