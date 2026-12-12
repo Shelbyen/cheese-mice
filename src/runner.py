@@ -3,6 +3,7 @@ import math
 import threading
 import time
 
+from core import checkpoint
 from domain.models.action import Recall
 from domain.models.errors import (
     AuthError, DatsError, ProtocolDecodeError, RateLimitError,
@@ -68,6 +69,8 @@ class Runner:
             raise ProtocolDecodeError('Invalid next_turn_in')
         deadline = received_at + max(0.0, state.next_turn_in)
         current = (state.round_id, state.turn_no)
+        if self.last_turn is None:
+            self.last_turn = checkpoint.restore(self.solver, state)
         fresh = (self.last_turn is None
                  or current[0] != self.last_turn[0]
                  or current[1] > self.last_turn[1])
@@ -92,6 +95,7 @@ class Runner:
                         self.client.move(turn_number=state.turn_no,
                                          round_id=state.round_id,
                                          actions=actions)
+                    checkpoint.save(self.solver, state)
                     self._status(f'Turn {state.turn_no}: commands sent')
                 elif actions:
                     self._status(f'Turn {state.turn_no}: deadline missed')
