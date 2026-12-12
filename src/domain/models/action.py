@@ -11,7 +11,7 @@ class Recall(Action): ...
 
 
 @dataclass(frozen=True)
-class MiceAction(ABC, Action):
+class MiceAction(Action, ABC):
     mice_id: str
 
 
