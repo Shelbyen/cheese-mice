@@ -1,6 +1,7 @@
 import argparse
 import getpass
 import json
+import math
 import os
 import threading
 import time
@@ -14,6 +15,10 @@ from .main import Viewer
 SERVERS = {'test': 'https://games-test.datsteam.dev',
            'prod': 'https://games.datsteam.dev'}
 
+MIN_POLL_DELAY = 0.35
+TURN_MARGIN = 0.03
+ERROR_DELAY = 3.0
+
 
 def validate_arena(arena):
     required = {'roundId', 'turnNo', 'nextTurnIn', 'size'}
@@ -25,22 +30,31 @@ def validate_arena(arena):
         raise ValueError('Invalid map size')
     if (not isinstance(arena['roundId'], str)
             or type(arena['turnNo']) is not int
-            or type(arena['nextTurnIn']) not in (int, float)):
+            or type(arena['nextTurnIn']) not in (int, float)
+            or not math.isfinite(arena['nextTurnIn'])):
         raise ValueError('Invalid round, turn or timer')
+
+
+def next_poll_delay(next_turn_in, received_at, now):
+    deadline = received_at + max(0.0, next_turn_in) + TURN_MARGIN
+    return max(MIN_POLL_DELAY, deadline - now)
 
 
 def poll_live(view, token, server, stop):
     url = SERVERS[server] + '/api/arena'
     while not stop.is_set():
-        delay = 1.5
+        delay = ERROR_DELAY
         try:
             request = Request(url, headers={'X-Auth-Token': token,
                                             'Accept': 'application/json'})
             with urlopen(request, timeout=5) as response:
                 arena = json.load(response)
+                received_at = time.monotonic()
             validate_arena(arena)
-            view.publish(arena)
+            view.publish(arena, received_at=received_at)
             view.publish_status(f'LIVE / {server.upper()} / read-only')
+            delay = next_poll_delay(
+                arena['nextTurnIn'], received_at, time.monotonic())
         except HTTPError as exc:
             view.publish_status(
                 f'HTTP {exc.code} / {server} / check token or round')
@@ -48,12 +62,13 @@ def poll_live(view, token, server, stop):
                 return
             if exc.code == 429:
                 try:
-                    delay = max(3, float(exc.headers.get('Retry-After', '3')))
+                    delay = max(ERROR_DELAY, float(
+                        exc.headers.get('Retry-After', '3')))
                 except ValueError:
-                    delay = 3
+                    delay = ERROR_DELAY
         except (URLError, TimeoutError, ValueError, OSError) as exc:
             view.publish_status(f'Connection/data error: {type(exc).__name__}')
-            delay = 3
+            delay = ERROR_DELAY
         stop.wait(delay)
 
 

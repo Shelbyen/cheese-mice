@@ -109,18 +109,22 @@ class Viewer:
         self.map_rect.height -= 39
         self.side = pg.Rect(self.map_panel.right + 14, 94, sidebar, h - 152)
 
-    def publish(self, arena, commands=None, exit_pos=None):
-        self.inbox.put(('arena', (arena, commands, exit_pos)))
+    def publish(self, arena, commands=None, exit_pos=None, received_at=None):
+        if received_at is None:
+            received_at = time.monotonic()
+        self.inbox.put(('arena', (arena, commands, exit_pos, received_at)))
 
     def publish_status(self, message):
         self.inbox.put(('status', str(message)))
 
-    def update(self, arena, commands=None, exit_pos=None):
+    def update(self, arena, commands=None, exit_pos=None, received_at=None):
+        if received_at is None:
+            received_at = time.monotonic()
         old_round = self.state.round_id
         had_map = bool(self.state.floor or self.state.walls or self.state.mice)
         if not self.state.update(arena, commands, exit_pos):
             return
-        self.updated_at = time.monotonic()
+        self.updated_at = received_at
         self.status = 'Arena received'
         if old_round != self.state.round_id or not had_map:
             self.selected = None
@@ -312,7 +316,6 @@ class Viewer:
         pg = self.pg
         s = self.state
         w = self.screen.get_width()
-        # A small cheese mark and a compact telemetry strip.
         pg.draw.rect(self.screen, ACCENT, (14, 14, 42, 42), border_radius=9)
         pg.draw.polygon(self.screen, BG, [(24, 45), (46, 45), (46, 24)])
         pg.draw.circle(self.screen, ACCENT, (41, 38), 3)
