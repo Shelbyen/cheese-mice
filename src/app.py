@@ -1,55 +1,31 @@
-import time
+import argparse
+import logging
 
 from config import AppConfig
-from data.network.dats_client import HttpDatsClient
-from domain import DatsClient, dats_client
 from core import Solver
+from data.network.dats_client import HttpDatsClient
 from presentation import Viewer
+from runner import Runner
 
-class Runner:
-    def __init__(self, client: DatsClient, viewer: Viewer, solver: Solver):
-        self.client: DatsClient = client
-        self.solver: Solver = solver
-        self.viewer: Viewer = viewer
 
-    def _step(self):
-        state = self.client.get_arena()
-        action = self.solver.step(state)
-        self.viewer.update(action)
-
-    def run(self):
-        last_turn = None
-        while True:
-            state = self.client.get_arena()
-            if state.turn_no == last_turn:
-                time.sleep(0.4)  # держим <3 запросов/с
-                continue
-            last_turn = state.turn_no
-            actions = self.solver.step(state)
-            self.client.move(
-                turn_number=state.turn_no,
-                round_id=state.round_id,
-                actions=actions,
-            )
-            self.viewer.update(state, actions)
-            time.sleep(max(0.0, state.next_turn_in - 0.1))
-
-def main(config: AppConfig):
+def main(config: AppConfig, headless=False):
     client = HttpDatsClient(
         base_url=config.base_url,
         token=config.token,
     )
-    viewer = Viewer()
+    viewer = None if headless else Viewer()
     solver = Solver()
-
-    runner = Runner(
-        client=client,
-        viewer=viewer,
-        solver=solver,
-    )
-
+    runner = Runner(client=client, viewer=viewer, solver=solver)
     runner.run()
 
-if __name__ == "__main__":
-    config = AppConfig()
-    main(config)
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--headless', action='store_true')
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO,
+                        format='%(asctime)s %(levelname)s %(message)s')
+    try:
+        main(AppConfig(), headless=args.headless)
+    except KeyboardInterrupt:
+        pass
