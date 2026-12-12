@@ -1,2 +1,5 @@
 pygame==2.6.1
+pyrate-limiter==4.6.0
+requests==2.34.2
+pydantic==2.14.4
 w9-pathfinding

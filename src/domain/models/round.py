@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
+from enum import StrEnum, auto
 from typing import Tuple
 
 
 class RoundStatus(StrEnum):
     Active = "active"
     Finished = "finished"
+    Pending = "pending"
+    Unknown = auto()
 
 @dataclass(frozen=True)
 class Round:
