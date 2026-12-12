@@ -1,16 +1,18 @@
-from core.common_map import CommonMap
-from core.config import MOVE_IN_TURN
 from core.strategies.abstract_strategy import AbstractStrategy
 from domain.models.action import MiceAction, Move
 
 
 class Explorer(AbstractStrategy):
-    def __init__(self, global_map: CommonMap):
-        self._cells = global_map
+    def __init__(self, game_map):
+        self.map = game_map
 
-    def action(self, arena_view, mouse) -> MiceAction:
-        all_path = self._cells.get_path_to_nearest(mouse.position, self._cells.get_frontier_indices())
-        move = Move(
-            tuple(all_path[0] for _ in range(MOVE_IN_TURN + mouse.equipment.boots)),
-        )
-        return move
+    def action(self, arena_view, mouse, taken: set) -> MiceAction:
+        dist, prev = self.map.bfs(mouse.position)
+        goals = [c for c in self.map.frontier()
+                 if c in dist and c != mouse.position and c not in taken]
+        if not goals:
+            return Move(())
+        goal = min(goals, key=lambda c: dist[c])
+        taken.add(goal)
+        path = self.map.path_to(prev, mouse.position, goal)
+        return Move(tuple(path[:mouse.speed]))

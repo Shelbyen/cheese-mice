@@ -1,4 +1,4 @@
-from enum import Enum
+from enum import IntEnum
 
 from core.config import MAX_COIN, MAX_CHEESE, MOVE_IN_TURN
 from core.strategies.abstract_strategy import AbstractStrategy
@@ -6,7 +6,7 @@ from domain.models.action import MiceAction, Move
 from domain.models.arena_view import ArenaView, MouseState
 
 
-class FreeType(Enum):
+class FreeType(IntEnum):
     COIN = -1
     CHEESE = 0
     BAG = 1
@@ -14,11 +14,11 @@ class FreeType(Enum):
 def mouse_full(mouse, cell_type) -> bool:
     match cell_type:
         case FreeType.COIN:
-            return MAX_COIN + mouse.equipment.belt * 2 - mouse.pocket.coins > 0
+            return MAX_COIN + mouse.equipment.belt * 2 - mouse.pocket.coins == 0
         case FreeType.CHEESE:
-            return MAX_CHEESE + mouse.equipment.belt * 2 - mouse.pocket.cheese > 0
+            return MAX_CHEESE + mouse.equipment.belt * 2 - mouse.pocket.cheese == 0
         case FreeType.BAG:
-            return any((mouse.equipment.boots, mouse.equipment.cap, mouse.equipment.armor, mouse.equipment.belt))
+            return all((mouse.equipment.boots, mouse.equipment.cap, mouse.equipment.armor, mouse.equipment.belt))
     return False
 
 
@@ -49,12 +49,12 @@ class ResourceCollector(AbstractStrategy):
 
         return k / distance
 
-    def action(self, arena_view: ArenaView, mouse: MouseState) -> MiceAction:
+    def action(self, arena_view: ArenaView, mouse: MouseState, taken: set) -> MiceAction:
         priority_coins = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.COIN)) for i in arena_view.coins], key=lambda p: p[1], reverse=True)
         priority_cheese = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.CHEESE)) for i in arena_view.cheese], key=lambda p: p[1], reverse=True)
         priority_bag = sorted([(i, self.set_priority_to_goal(mouse, i, FreeType.BAG)) for i in arena_view.bags], key=lambda p: p[1], reverse=True)
 
-        all_path = self.global_map.find_path(mouse.position, min((priority_coins, priority_cheese, priority_bag), key=lambda x: x[1])[0])
+        all_path = self.global_map.find_path(mouse.position, max((priority_coins, priority_cheese, priority_bag), key=lambda x: x[1])[0])
         move = Move(
             tuple(all_path[0] for _ in range(MOVE_IN_TURN + mouse.equipment.boots)),
         )
