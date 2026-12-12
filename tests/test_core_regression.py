@@ -19,6 +19,35 @@ from test_strategy_v2 import arena, grid, mouse
 
 
 class CoreRegressionTests(unittest.TestCase):
+    def test_three_pickup_chain_beats_isolated_coin(self):
+        m = mouse('a', 8, 4, speed=4)
+        isolated, first = Coord(7, 4), Coord(12, 4)
+        coins = (isolated, first, Coord(16, 4), Coord(20, 4))
+        move, = Strategy(grid()).action(arena([m], coins=coins))
+        self.assertEqual(move.path[-1], first)
+
+    def test_chain_cannot_cross_wall(self):
+        m = mouse('a', 8, 4, speed=4)
+        isolated, first = Coord(7, 4), Coord(12, 4)
+        walls = tuple(Coord(13, y) for y in range(10))
+        coins = (isolated, first, Coord(14, 4))
+        move, = Strategy(grid()).action(arena([m], coins=coins, walls=walls))
+        self.assertEqual(move.path[-1], isolated)
+
+    def test_only_one_slot_left_ignores_followup(self):
+        m = mouse('a', 8, 4, speed=4, coins=4)
+        isolated = Coord(7, 4)
+        coins = (isolated, Coord(12, 4), Coord(16, 4))
+        move, = Strategy(grid()).action(arena([m], coins=coins))
+        self.assertEqual(move.path[-1], isolated)
+
+    def test_intermediate_coin_before_distant_stack(self):
+        m = mouse('a', 2, 4, speed=5)
+        first = Coord(6, 4)
+        coins = (first,) + (Coord(11, 4),) * 4
+        move, = Strategy(grid()).action(arena([m], coins=coins))
+        self.assertEqual(move.path[-1], first)
+
     def test_parallel_exit_lanes(self):
         team = [mouse('a', 2, 4, coins=5), mouse('b', 3, 4, coins=4)]
         exits = (Coord(5, 4), Coord(5, 5))
