@@ -19,6 +19,40 @@ from test_strategy_v2 import arena, grid, mouse
 
 
 class CoreRegressionTests(unittest.TestCase):
+    def test_parallel_exit_lanes(self):
+        team = [mouse('a', 2, 4, coins=5), mouse('b', 3, 4, coins=4)]
+        exits = (Coord(5, 4), Coord(5, 5))
+        moves = Strategy(grid()).action(arena(team, evacuation_cells=exits))
+        self.assertEqual({a.path[-1] for a in moves}, set(exits))
+
+    def test_richest_first_on_final_turn(self):
+        team = [mouse('a', 4, 4, coins=1), mouse('b', 1, 4, coins=5)]
+        exit_cell = Coord(5, 4)
+        moves = Strategy(grid()).action(arena(team, turn=900, evacuation_cells=(exit_cell,)))
+        self.assertEqual(moves[1].path[-1], exit_cell)
+        self.assertFalse(moves[0].path)
+
+    def test_safe_exit_before_heal(self):
+        m = replace(mouse('a', 2, 4, hp=40), pocket=Pocket(cheese=1, coins=5))
+        goal = Coord(5, 4)
+        move, = Strategy(grid()).action(arena([m], turn=900, evacuation_cells=(goal,)))
+        self.assertEqual(move.path[-1], goal)
+
+    def test_pickup_without_delaying_evacuation(self):
+        m = mouse('a', 2, 4, coins=2)
+        coin, goal = Coord(6, 4), Coord(11, 4)
+        move, = Strategy(grid()).action(arena([m], turn=898, coins=(coin,),
+                                              evacuation_cells=(goal,)))
+        self.assertEqual(move.path[-1], coin)
+
+    def test_final_stack_respects_capacity_and_deadline(self):
+        stack, goal = Coord(4, 6), Coord(5, 4)
+        for turn, coins, expected in [(100, 1, stack), (899, 1, goal), (100, 4, goal)]:
+            m = mouse('a', 2, 4, coins=coins)
+            move, = Strategy(grid()).action(arena([m], turn=turn, coins=(stack,) * 4,
+                                                  evacuation_cells=(goal,)))
+            self.assertEqual(move.path[-1], expected)
+
     def test_exit_is_remembered_when_out_of_view(self):
         g = grid()
         st = Strategy(g)
