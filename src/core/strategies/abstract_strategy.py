@@ -6,5 +6,5 @@ from domain.models.arena_view import ArenaView, MouseState
 
 class AbstractStrategy(ABC):
     @abstractmethod
-    def action(self, arena_view: ArenaView, mouse: MouseState) -> MiceAction | None:
+    def action(self, arena_view: ArenaView, mouse: MouseState) -> MiceAction:
         ...
