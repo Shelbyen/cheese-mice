@@ -129,6 +129,16 @@ class ArenaState:
         self.revision += 1
         return True
 
+    def restore_memory(self, floor=(), walls=(), exits=()):
+        """Merge persisted solver knowledge into the current viewer round."""
+        self.walls.update(points(walls))
+        self.floor.update(points(floor))
+        self.floor.difference_update(self.walls)
+        self.exit_cells.update(points(exits))
+        if self.exit_cells:
+            self.exit_pos = min(self.exit_cells)
+        self.revision += 1
+
     def set_commands(self, commands):
         if isinstance(commands, Mapping):
             if commands.get('roundId',

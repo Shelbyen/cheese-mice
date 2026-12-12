@@ -27,6 +27,7 @@ def save(solver, arena):
         return
     try:
         path = Path(filename)
+        path.parent.mkdir(parents=True, exist_ok=True)
         temp = path.with_suffix(".tmp")
         memory = vars(solver.strategy.mem).copy()
         del memory["params"]
