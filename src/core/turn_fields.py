@@ -16,12 +16,14 @@ class TurnFields:
         self._sources = {}
         self._fields = {}
         self._local = {}
+        self._coin_links = {}
         self.danger = frozenset()
 
     def set_danger(self, danger):
         self.danger = frozenset(danger)
         self._fields.clear()
         self._local.clear()
+        self._coin_links.clear()
 
     def sources(self, kind):
         if kind not in self._sources:
@@ -58,6 +60,15 @@ class TurnFields:
                 start, max_depth=ALTERNATIVE_RANGE,
                 **({"blocked": self.danger} if self.danger else {}))
         return self._local[start]
+
+    def coin_links(self, start):
+        """One-turn distances shared by all mice, including those with boots."""
+        if start not in self._coin_links:
+            speed = max(m.speed for m in self.arena.mice)
+            dist, _ = self.map.bfs(start, max_depth=speed, blocked=self.danger)
+            self._coin_links[start] = {p: d for p, d in dist.items()
+                                       if d and p in self.sources('coins')}
+        return self._coin_links[start]
 
     def pick(self, kind, mouse: MouseState, taken):
         sources = self.sources(kind)
