@@ -1,105 +1,80 @@
 from __future__ import annotations
 
-from typing import List
-
-from core.assignment import Assigner, path_for
-from core.context import Ctx
+from core.assignment import Assigner
+from core.context import TurnContext
+from core.interfaces import GoalProvider, Override, PathFilter
 from core.memory import Memory
 from core.modes import update_modes
 from core.params import Params
-from core.strategies.ball_avoidance import BallFilter
-from core.strategies.endpoint_filter import EndpointFilter
-from core.strategies.evacuator import Evacuator
-from core.strategies.fighter import Fighter
-from core.strategies.frontier_goals import FrontierGoals
-from core.strategies.healer import Healer
-from core.strategies.item_goals import ItemGoals
+from core.strategies.filters.safety import SafetyPathFilter
+from core.strategies.goals.exit import ExitGoalProvider
+from core.strategies.goals.frontier import FrontierGoalProvider
+from core.strategies.goals.loot import LootGoalProvider
+from core.strategies.overrides.combat import CombatOverride
+from core.strategies.overrides.heal import HealOverride
 from core.turn_fields import TurnFields
 from domain.models.action import Dash, MiceAction, Move
 from domain.models.arena_view import ArenaView
-from domain.models.common import Coord
 
 
 class Strategy:
-    """Конвейер хода. Порядок списков = приоритет."""
+    """Memory -> modes -> overrides -> goals -> assignment -> filters."""
 
     def __init__(self, game_map, params: Params | None = None):
         self.map = game_map
-        self.params = params or Params()
-        self.mem = Memory(self.params)
-        self.overrides = [Healer(), Evacuator(), Fighter()]   # кто решает мышь целиком
-        self.frontier_goals = FrontierGoals()
-        self.providers = [ItemGoals(), self.frontier_goals]  # откуда берутся цели
+        self.mem = Memory(params or Params())
+        self.overrides: list[Override] = [HealOverride(), CombatOverride()]
+        self.providers: list[GoalProvider] = [ExitGoalProvider(), LootGoalProvider(), FrontierGoalProvider()]
         self.assigner = Assigner()
-        self.filters = [BallFilter(game_map), EndpointFilter()]  # правят путь
+        self.filters: list[PathFilter] = [SafetyPathFilter(game_map)]
 
-    def _filter(self, ctx, mouse, move: Move) -> Move:
-        for f in self.filters:
-            move = f.apply(ctx, mouse, move)
-        return move
-
-    def action(self, arena: ArenaView) -> List[MiceAction]:
+    def action(self, arena: ArenaView) -> list[MiceAction]:
+        self.map.set_size(arena.size)
+        self.map.update(arena.cells, arena.walls)
         self.mem.update(arena, self.map)
-        fields = TurnFields(self.map, arena, self.mem)
-        size = arena.size
-        center = Coord(size[0] // 2, size[1] // 2) if all(size) else None
-        if self.mem.exit_cells:
-            exits = self.mem.exit_cells
-            center = Coord(sum(c.x for c in exits) // len(exits),
-                           sum(c.y for c in exits) // len(exits))
-        ctx = Ctx(arena=arena, map=self.map, mem=self.mem, params=self.params,
-                  fields=fields, center=center,
-                  turns_left=self.mem.turns_left(arena))
-        for f in self.filters:
-            f.prepare(ctx)
+        ctx = TurnContext(arena, self.mem, TurnFields(self.map, arena, self.mem))
+        for layer in self.filters:
+            layer.prepare(ctx)
         update_modes(ctx)
 
-        actions: dict = {}
-        free = []
-        # Overrides with a team-wide plan reserve their endpoints first.
-        for override in self.overrides:
-            prepare = getattr(override, "prepare", None)
-            if prepare is not None:
-                prepare(ctx)
-        for mouse in arena.mice:
-            for override in self.overrides:
-                act = override.decide(ctx, mouse)
-                if act is None:
+        actions = {}
+        free = list(arena.mice)
+        # Resolve one override layer for all mice before the next.
+        for layer in self.overrides:
+            layer.prepare(ctx)
+            remaining = []
+            for mouse in free:
+                action = layer.decide(ctx, mouse)
+                if action is None:
+                    remaining.append(mouse)
                     continue
-                if isinstance(act, Move):
-                    act = self._filter(ctx, mouse, act)
-                actions[mouse.id] = act
-                self._reserve(ctx, mouse, act)
-                break
-            else:
-                free.append(mouse)
+                if isinstance(action, Move):
+                    for path_filter in self.filters:
+                        action = path_filter.apply(ctx, mouse, action)
+                actions[mouse.id] = action
+                self._reserve(ctx, mouse, action)
+            free = remaining
 
         plan = self.assigner.solve(ctx, free, self.providers)
-        goals, keys = {}, {}
+        # Carriers and valuable targets get first choice of landing cells.
+        free.sort(key=lambda m: (m.id not in plan,
+                                 -plan[m.id].value if m.id in plan else 0,
+                                 -m.pocket.coins, m.id))
         for mouse in free:
-            cand = plan.get(mouse.id)
-            if cand is None:
-                # More mice than frontier clusters: share a distant objective,
-                # but reserve a distinct landing cell for the current turn.
-                cand = min(self.frontier_goals.candidates(ctx, mouse),
-                           key=lambda c: (c.turns - c.value, c.pos.x, c.pos.y),
-                           default=None)
-            move = Move(mouse.id, path_for(ctx, mouse, cand) if cand else ())
-            move = self._filter(ctx, mouse, move)
+            goal = plan.get(mouse.id)
+            move = Move(mouse.id, (goal.path or ()) if goal else ())
+            for layer in self.filters:
+                move = layer.apply(ctx, mouse, move)
             actions[mouse.id] = move
             self._reserve(ctx, mouse, move)
-            if cand:
-                goals[mouse.id], keys[mouse.id] = cand.pos, cand.key
-
-        self.mem.remember(arena, actions, goals, keys)
+        self.mem.remember(arena, actions, plan)
         return [actions[m.id] for m in arena.mice]
 
     @staticmethod
-    def _reserve(ctx, mouse, act):
-        if isinstance(act, Move) and act.path:
-            ctx.endpoints.add(act.path[-1])
-        elif isinstance(act, Dash):
-            ctx.endpoints.add(act.path[-2] if len(act.path) > 1
-                              else mouse.position)
+    def _reserve(ctx, mouse, action):
+        if isinstance(action, Move) and action.path:
+            ctx.endpoints.add(action.path[-1])
+        elif isinstance(action, Dash) and len(action.path) > 1:
+            ctx.endpoints.add(action.path[-2])
         else:
             ctx.endpoints.add(mouse.position)

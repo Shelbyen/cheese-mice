@@ -1,15 +1,18 @@
 """Задача о назначениях: мыши x цели. Чистый Python, без scipy."""
 from __future__ import annotations
 
-from core.interfaces import Cand
-from domain.models.action import Move
+from core.interfaces import GoalCandidate
 
 INF = 1e9
 
 
 def hungarian(a: list[list[float]]) -> list[int]:
     """Минимальное назначение для матрицы n x m (n <= m). Возвращает col для каждой строки."""
+    if not a:
+        return []
     n, m = len(a), len(a[0])
+    if n > m or any(len(row) != m for row in a):
+        raise ValueError("Hungarian requires a rectangular matrix with rows <= columns")
     inf = float("inf")
     u, v = [0.0] * (n + 1), [0.0] * (m + 1)
     p, way = [0] * (m + 1), [0] * (m + 1)
@@ -50,45 +53,59 @@ def hungarian(a: list[list[float]]) -> list[int]:
 
 
 class Assigner:
-    def solve(self, ctx, mice, providers) -> dict[str, Cand]:
-        """mouse_id -> выбранная Cand (мыши без цели в результат не попадают)."""
+    """Exact minimum-cost matching over the currently available candidates."""
+
+    def solve(self, ctx, mice, providers) -> dict[str, GoalCandidate]:
         if not mice:
             return {}
-        stick = ctx.params.stick
-        per_mouse: list[dict] = []
-        keys: dict = {}
-        for m in mice:
-            best: dict = {}
-            for prov in providers:
-                for c in prov.candidates(ctx, m):
-                    cost = c.turns - c.value
-                    if ctx.mem.last_key.get(m.id) == c.key:
-                        cost -= stick
-                    if c.key not in best or cost < best[c.key][0]:
-                        best[c.key] = (cost, c)
-                    keys.setdefault(c.key, len(keys))
+        per_mouse, keys = [], {}
+        for mouse in mice:
+            state = ctx.mem.agent(mouse.id)
+            best = {}
+            reserved = ctx.reserved(mouse)
+            for provider in providers:
+                for candidate in provider.candidates(ctx, mouse):
+                    if state.blocked(candidate.key, ctx.arena.turn_no):
+                        continue
+                    path = path_for(ctx, mouse, candidate)
+                    original_length = len(path)
+                    while path and path[-1] in reserved:
+                        path = path[:-1]
+                    if not path and not (candidate.key[0] == 'exit'
+                                         and candidate.pos == mouse.position):
+                        continue
+                    if any(pos in ctx.danger for pos in path):
+                        continue
+                    # Discard loot targets that cannot be collected this turn
+                    # because an ally/enemy occupies the destination.
+                    if candidate.key[0] == 'loot' and candidate.pos in reserved:
+                        continue
+                    endpoint = path[-1] if path else mouse.position
+                    cost = candidate.turns - candidate.value
+                    cost += (original_length - len(path)) / max(1, mouse.speed)
+                    cost += ctx.params.revisit_penalty * state.revisit_cost(endpoint)
+                    if (state.goal and state.goal.key == candidate.key
+                            and state.goal.pos == candidate.pos):
+                        cost -= ctx.params.stick
+                    if candidate.key not in best or cost < best[candidate.key][0]:
+                        best[candidate.key] = (cost, candidate._replace(path=path))
+            for key in best:
+                keys.setdefault(key, len(keys))
             per_mouse.append(best)
 
         n, k = len(mice), len(keys)
-        cols = k + n                                  # + по «пустой» цели на мышь
-        idle = ctx.params.idle_cost
-        a = [[INF] * k + [idle] * n for _ in range(n)]
+        costs = [[INF] * k + [ctx.params.idle_cost] * n for _ in range(n)]
         for i, best in enumerate(per_mouse):
             for key, (cost, _) in best.items():
-                a[i][keys[key]] = cost
-        pick = hungarian(a)
-
+                costs[i][keys[key]] = cost
+        columns = hungarian(costs)
         by_col = list(keys)
-        result = {}
-        for i, j in enumerate(pick):
-            if j < k and a[i][j] < INF / 2:
-                result[mice[i].id] = per_mouse[i][by_col[j]][1]
-        return result
+        return {mice[i].id: per_mouse[i][by_col[j]][1]
+                for i, j in enumerate(columns) if j < k and costs[i][j] < INF / 2}
 
 
-def path_for(ctx, mouse, cand: Cand) -> tuple:
-    """Путь на этот ход до цели (не длиннее speed)."""
-    if cand.path is not None:
-        return tuple(cand.path[:mouse.speed])
+def path_for(ctx, mouse, candidate: GoalCandidate) -> tuple:
+    if candidate.path is not None:
+        return tuple(candidate.path[:mouse.speed])
     _, prev = ctx.local(mouse)
-    return tuple(ctx.map.path_to(prev, mouse.position, cand.pos)[:mouse.speed])
+    return tuple(ctx.map.path_to(prev, mouse.position, candidate.pos)[:mouse.speed])

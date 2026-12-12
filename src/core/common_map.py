@@ -96,11 +96,11 @@ class CommonMap:
                     q.append(n)
         return dist, prev
 
-    def distance_field(self, goals, starts=None, max_depth=None):
-        sources = set(goals) & self.free
+    def distance_field(self, goals, starts=None, max_depth=None, blocked=frozenset()):
+        sources = (set(goals) & self.free) - blocked
         nodes = {p: (0, p, None) for p in sources}
         queue = deque(nodes)
-        remaining = None if starts is None else set(starts) - sources
+        remaining = None if starts is None else set(starts) - sources - blocked
         adjacent = self._adjacent
         while queue and (remaining is None or remaining):
             cur = queue.popleft()
@@ -108,7 +108,7 @@ class CommonMap:
             if max_depth is not None and depth >= max_depth:
                 continue
             for nxt in adjacent[cur]:
-                if nxt in nodes:
+                if nxt in nodes or nxt in blocked:
                     continue
                 nodes[nxt] = (depth + 1, goal, cur)
                 if remaining is not None:

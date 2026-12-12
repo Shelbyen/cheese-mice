@@ -21,8 +21,11 @@ def heal_action(mouse: MouseState, threatened=False) -> Heal | None:
     return None
 
 
-class Healer:
+class HealOverride:
     """Override: лечение сыром (обычное и экстренное под шаром)."""
+
+    def prepare(self, ctx):
+        pass
 
     def decide(self, ctx, mouse):
         return heal_action(mouse, threatened=mouse.position in ctx.danger)

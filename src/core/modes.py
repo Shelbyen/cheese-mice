@@ -21,10 +21,10 @@ def update_modes(ctx) -> None:
             late = (coins > 0 and ctx.center is not None
                     and ctx.turns_left <= ctx.center_turns(m.position, m.speed)
                     + p.return_margin)
-            returning = (coins > 0 and mem.modes.get(m.id) == RETURN)
+            returning = (coins > 0 and mem.agent(m.id).mode == RETURN)
         else:
             need = math.ceil(route[0] / max(1, m.speed))
             late = ctx.turns_left <= need + p.return_margin
-            returning = (mem.modes.get(m.id) == RETURN
+            returning = (mem.agent(m.id).mode == RETURN
                          or coins > 0 and need <= p.return_nearby_turns)
-        mem.modes[m.id] = RETURN if (full or late or returning) else EXPLORE
+        mem.agent(m.id).mode = RETURN if (full or late or returning) else EXPLORE

@@ -5,8 +5,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
 from core.common_map import CommonMap
-from core.strategies.ball_avoidance import BallAvoidance
-from core.strategies.healer import heal_action
+from core.strategies.filters.safety import BallAvoidance
+from core.strategies.overrides.heal import heal_action
 from core.strategy import Strategy
 from domain.models.action import Heal, Move
 from domain.models.arena_view import ArenaView, Equipment, MouseState, Pocket

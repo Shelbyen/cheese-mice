@@ -16,6 +16,12 @@ class TurnFields:
         self._sources = {}
         self._fields = {}
         self._local = {}
+        self.danger = frozenset()
+
+    def set_danger(self, danger):
+        self.danger = frozenset(danger)
+        self._fields.clear()
+        self._local.clear()
 
     def sources(self, kind):
         if kind not in self._sources:
@@ -41,14 +47,16 @@ class TurnFields:
         if kind not in self._fields:
             depth = RESOURCE_RANGE if kind in ('coins', 'cheese', 'bag') else None
             self._fields[kind] = self.map.distance_field(
-                self.sources(kind), self.starts, max_depth=depth)
+                self.sources(kind), self.starts, max_depth=depth,
+                blocked=self.danger)
         return self._fields[kind]
 
     def local(self, start):
         """Ограниченный BFS от клетки (кеш на ход, общий для мышей в одной клетке)."""
         if start not in self._local:
             self._local[start] = self.map.bfs(
-                start, max_depth=ALTERNATIVE_RANGE)
+                start, max_depth=ALTERNATIVE_RANGE,
+                **({"blocked": self.danger} if self.danger else {}))
         return self._local[start]
 
     def pick(self, kind, mouse: MouseState, taken):

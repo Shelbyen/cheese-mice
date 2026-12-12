@@ -7,7 +7,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
 from core.common_map import CommonMap
 from core.strategy import Strategy
-from core.strategies.resource_collector import ResourceCollector
+from core.strategies.goals.loot import LootGoalProvider
+from core.context import TurnContext
+from core.memory import Memory
+from core.params import Params
 from core.turn_fields import ALTERNATIVE_RANGE, TurnFields
 from domain.models.arena_view import ArenaView, Bag, MouseState, Pocket
 from domain.models.common import Coord, Direction
@@ -113,8 +116,11 @@ class FieldTests(unittest.TestCase):
         agent = mouse('a', 1, 1, coins=5)
         state = arena((agent,), coins=(Coord(2, 1),),
                       bags=(Bag(Coord(1, 2), cheese=1),))
-        action = ResourceCollector(m).action(state, agent, set())
-        self.assertEqual(action.path, (Coord(1, 2),))
+        mem = Memory(Params())
+        mem.update(state, m)
+        ctx = TurnContext(state, mem, TurnFields(m, state, mem))
+        goals = list(LootGoalProvider().candidates(ctx, agent))
+        self.assertEqual({g.pos for g in goals}, {Coord(1, 2)})
 
     def test_exit_field_available(self):
         m = grid()

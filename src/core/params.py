@@ -24,6 +24,8 @@ class Params:
     gain_cap: int = 8
     center_pull: float = 0.7      # бонус за прогресс к центру (в ходах)
     stick: float = 3.0            # бонус за прежнюю цель (против дёрганья)
+    goal_retry: int = 10         # temporary cooldown after failed goals
+    revisit_penalty: float = 2.0 # cost of recently visited endpoints
     frontier_retry: int = 12     # повторно проверить тупиковый фронтир
     frontier_cell: int = 6        # размер корзины кластеризации фронтира
     idle_cost: float = 1e4        # стоимость «нет цели» в задаче назначений
