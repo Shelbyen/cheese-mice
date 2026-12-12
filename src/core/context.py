@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from functools import cached_property
 
@@ -41,6 +42,10 @@ class TurnContext:
                          sum(p.y for p in exits) // len(exits))
         w, h = self.arena.size
         return Coord(w // 2, h // 2) if w and h else None
+
+    @cached_property
+    def coin_counts(self):
+        return Counter(self.arena.coins)
 
     @cached_property
     def occupied(self):
