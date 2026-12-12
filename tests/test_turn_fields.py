@@ -88,8 +88,10 @@ class FieldTests(unittest.TestCase):
         with patch.object(m, 'distance_field', wraps=m.distance_field) as calc:
             with patch.object(m, 'bfs', wraps=m.bfs) as bfs:
                 moves = Strategy(m).action(state)
-        self.assertEqual(calc.call_count, 1)
-        self.assertEqual(bfs.call_count, 0)
+        # монеты рядом: цели берутся из ограниченного BFS (по одному на мышь),
+        # глобальные поля не нужны
+        self.assertLessEqual(calc.call_count, 1)
+        self.assertLessEqual(bfs.call_count, len(mice))
         self.assertEqual(len(moves), 7)
         self.assertEqual({a.path[-1] for a in moves}, set(coins))
 
@@ -134,8 +136,9 @@ class FieldTests(unittest.TestCase):
         m = grid()
         agent = mouse('a', 1, 1)
         strategy = Strategy(m)
-        first = strategy.action(arena((agent,), coins=(Coord(2, 1),)))
-        second = strategy.action(arena((agent,), coins=(Coord(1, 2),)))
+        seen = tuple(m.free)        # клетки видны -> исчезнувшая монета забывается
+        first = strategy.action(arena((agent,), cells=seen, coins=(Coord(2, 1),)))
+        second = strategy.action(arena((agent,), cells=seen, coins=(Coord(1, 2),)))
         self.assertEqual(first[0].path, (Coord(2, 1),))
         self.assertEqual(second[0].path, (Coord(1, 2),))
 

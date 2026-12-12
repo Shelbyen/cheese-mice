@@ -66,10 +66,8 @@ class BallAvoidance:
                reserved: set[Coord]) -> Move:
         start = mouse.position
         path = move.path
-        if not danger:
-            return move
-        if (path and not any(pos in danger for pos in path)
-                and (start not in danger or path[-1] not in reserved)):
+        if (path and path[-1] not in reserved
+                and not any(pos in danger for pos in path)):
             return move
         if not path and start not in danger:
             return move
@@ -110,3 +108,19 @@ class BallAvoidance:
             sum(cell in danger for cell in paths[p]),
             _distance(p, target), len(paths[p]), p.x, p.y))
         return paths[goal]
+
+
+class BallFilter:
+    """Адаптер BallAvoidance под интерфейс PathFilter."""
+
+    def __init__(self, game_map: CommonMap):
+        self.ball = BallAvoidance(game_map)
+
+    def prepare(self, ctx) -> None:
+        ctx.danger = (self.ball.danger_cells(ctx.arena)
+                      | ctx.mem.active_traps(ctx.arena.turn_no))
+
+    def apply(self, ctx, mouse: MouseState, move: Move) -> Move:
+        reserved = ((ctx.occupied - {mouse.position}) | ctx.endpoints
+                    | ctx.enemy_positions)
+        return self.ball.adjust(mouse, move, ctx.danger, reserved)
