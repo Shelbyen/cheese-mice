@@ -1,4 +1,8 @@
-from domain import DatsClient
+import time
+
+from config import AppConfig
+from data.network.dats_client import HttpDatsClient
+from domain import DatsClient, dats_client
 from core import Solver
 from presentation import Viewer
 
@@ -13,8 +17,6 @@ class Runner:
         action = self.solver.step(state)
         self.viewer.update(action)
 
-    import time
-
     def run(self):
         last_turn = None
         while True:
@@ -24,6 +26,30 @@ class Runner:
                 continue
             last_turn = state.turn_no
             actions = self.solver.step(state)
-            self.client.move(state.round_id, state.turn_no, actions)
+            self.client.move(
+                turn_number=state.turn_no,
+                round_id=state.round_id,
+                actions=actions,
+            )
             self.viewer.update(state, actions)
             time.sleep(max(0.0, state.next_turn_in - 0.1))
+
+def main(config: AppConfig):
+    client = HttpDatsClient(
+        base_url=config.base_url,
+        token=config.token,
+    )
+    viewer = Viewer()
+    solver = Solver()
+
+    runner = Runner(
+        client=client,
+        viewer=viewer,
+        solver=solver,
+    )
+
+    runner.run()
+
+if __name__ == "__main__":
+    config = AppConfig()
+    main(config)
