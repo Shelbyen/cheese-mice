@@ -22,7 +22,7 @@ class Params:
     bag_value: float = 4.0
     frontier_gain: float = 0.5    # бонус за размер неисследованного кластера
     gain_cap: int = 8
-    center_pull: float = 0.7      # бонус за прогресс к центру (в ходах)
+    center_pull: float = 3      # бонус за прогресс к центру (в ходах)
     stick: float = 3.0            # бонус за прежнюю цель (против дёрганья)
     goal_retry: int = 10         # temporary cooldown after failed goals
     revisit_penalty: float = 2.0 # cost of recently visited endpoints
