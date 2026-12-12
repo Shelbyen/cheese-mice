@@ -7,7 +7,7 @@ on:
 jobs:
   deploy:
     runs-on: [self-hosted]
-    environment: TEST
+    environment: PROD
 
     steps:
       - name: Checkout code
