@@ -52,7 +52,8 @@ class CombatOverride:
         if not p.attack_enabled or not ctx.arena.enemies:
             return assign
         fighters = [m for m in ctx.arena.mice
-                    if m.dash_cooldown == 0 and m.hp >= p.attack_min_hp
+                    if m.position not in ctx.endpoints
+                    and m.dash_cooldown == 0 and m.hp >= p.attack_min_hp
                     and m.pocket.coins <= p.attack_max_own_coins
                     and ctx.mem.agent(m.id).mode != RETURN
                     and m.position not in ctx.danger

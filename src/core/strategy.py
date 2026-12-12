@@ -11,6 +11,7 @@ from core.strategies.goals.exit import ExitGoalProvider
 from core.strategies.goals.frontier import FrontierGoalProvider
 from core.strategies.goals.loot import LootGoalProvider
 from core.strategies.overrides.combat import CombatOverride
+from core.strategies.overrides.defense import CarrierDefense, protected_approach
 from core.strategies.overrides.heal import HealOverride
 from core.turn_fields import TurnFields
 from domain.models.action import Dash, MiceAction, Move
@@ -23,7 +24,7 @@ class Strategy:
     def __init__(self, game_map, params: Params | None = None):
         self.map = game_map
         self.mem = Memory(params or Params())
-        self.overrides: list[Override] = [HealOverride(), CombatOverride()]
+        self.overrides: list[Override] = [CarrierDefense(), HealOverride(), CombatOverride()]
         self.providers: list[GoalProvider] = [ExitGoalProvider(), LootGoalProvider(), FrontierGoalProvider()]
         self.assigner = Assigner()
         self.filters: list[PathFilter] = [SafetyPathFilter(game_map)]
@@ -65,6 +66,7 @@ class Strategy:
             move = Move(mouse.id, (goal.path or ()) if goal else ())
             for layer in self.filters:
                 move = layer.apply(ctx, mouse, move)
+            move = protected_approach(ctx, mouse, move)
             actions[mouse.id] = move
             self._reserve(ctx, mouse, move)
         self.mem.remember(arena, actions, plan)
